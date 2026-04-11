@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="id" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Koreksi Lembar Jawaban</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'DM Sans', sans-serif; margin: 0; }
+    .mono { font-family: 'Space Mono', monospace; }
+    .answer-btn { transition: all 0.15s ease; }
+    .answer-btn:hover { transform: translateY(-1px); }
+    .answer-btn.selected { transform: scale(1.05); box-shadow: 0 0 0 3px rgba(0,0,0,0.15); }
+    .fade-in { animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+    .result-card { animation: slideUp 0.4s ease; }
+    @keyframes slideUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+    .toast-show { animation: toastIn 0.3s ease; }
+    @keyframes toastIn { from { opacity:0; transform:translateY(-10px); } to { opacity:1; transform:translateY(0); } }
+    
+    /* Mobile-first responsive design */
+    body { font-size: 14px; }
+    
+    @media (max-width: 640px) {
+      body { font-size: 13px; }
+      #app { min-height: 100vh; }
+      main { padding: 1rem 0 !important; }
+    }
+    
+    @media (min-width: 641px) and (max-width: 1024px) {
+      body { font-size: 14px; }
+    }
+    
+    @media (min-width: 1025px) {
+      body { font-size: 16px; }
+    }
+    
+    /* Responsive header */
+    header { padding: 1rem 1rem !important; }
+    @media (min-width: 768px) {
+      header { padding: 1.5rem 1rem !important; }
+    }
+    
+    /* Responsive main container */
+    main { padding: 1rem !important; }
+    @media (min-width: 768px) {
+      main { padding: 1.5rem !important; }
+    }
+    
+    /* Responsive card padding */
+    .card-padding { padding: calc(1rem - 2px); }
+    @media (min-width: 640px) {
+      .card-padding { padding: 1.25rem; }
+    }
+    @media (min-width: 768px) {
+      .card-padding { padding: 1.5rem; }
+    }
+    
+    /* Responsive button gap */
+    .button-group { gap: 0.5rem; }
+    @media (min-width: 640px) {
+      .button-group { gap: 0.75rem; }
+    }
+    
+    /* Responsive grid for answer buttons */
+    .answer-grid-row { gap: 0.25rem; }
+    @media (min-width: 640px) {
+      .answer-grid-row { gap: 0.5rem; }
+    }
+    
+    /* Responsive button size */
+    .answer-btn { width: 2rem; height: 2rem; font-size: 0.75rem; }
+    @media (min-width: 640px) {
+      .answer-btn { width: 2.25rem; height: 2.25rem; font-size: 0.875rem; }
+    }
+    
+    /* Responsive question number */
+    .q-number { width: 1.75rem; font-size: 0.7rem; }
+    @media (min-width: 640px) {
+      .q-number { width: 2rem; font-size: 0.85rem; }
+    }
+    
+    /* Responsive score circle */
+    .score-circle { width: 7rem; height: 7rem; }
+    @media (min-width: 640px) {
+      .score-circle { width: 8rem; height: 8rem; }
+    }
+    
+    .score-circle-inner { width: 5rem; height: 5rem; }
+    @media (min-width: 640px) {
+      .score-circle-inner { width: 6rem; height: 6rem; }
+    }
+    
+    .score-text { font-size: 1.5rem; }
+    @media (min-width: 640px) {
+      .score-text { font-size: 1.875rem; }
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+ </head>
+ <body class="h-full">
+  <div id="app" class="w-full h-full overflow-auto" style="background:#0f1117;">
+   <!-- Toast -->
+   <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden"></div>
+   <!-- Header -->
+   <header class="w-full text-center" style="background:linear-gradient(135deg,#1a1d2e 0%,#0f1117 100%); border-bottom:1px solid #2a2d3e;">
+    <h1 id="appTitle" class="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight" style="color:#e4e4e7;">Koreksi Lembar Jawaban</h1>
+    <p id="appSubtitle" class="mt-1 text-xs sm:text-sm" style="color:#71717a;">Masukkan kunci jawaban &amp; jawaban siswa</p>
+   </header>
+   <main class="w-full max-w-2xl mx-auto px-4 py-6 space-y-6">
+    <!-- Tab Navigation -->
+    <div class="flex rounded-xl overflow-hidden" style="background:#1a1d2e; border:1px solid #2a2d3e;">
+     <button id="tabKoreksi" onclick="switchTab('koreksi')" class="flex-1 py-2 sm:py-3 text-xs sm:text-sm font-semibold transition-colors" style="color:#e4e4e7; background:#2a2d3e;">✏️ Koreksi</button> <button id="tabRiwayat" onclick="switchTab('riwayat')" class="flex-1 py-2 sm:py-3 text-xs sm:text-sm font-semibold transition-colors" style="color:#71717a; background:transparent;">📊 Riwayat</button>
+    </div><!-- KOREKSI TAB -->
+    <div id="panelKoreksi">
+     <!-- Step 1: Setup -->
+     <div id="step1" class="fade-in space-y-4">
+      <div class="rounded-xl p-3 sm:p-4 md:p-5 space-y-4" style="background:#1a1d2e; border:1px solid #2a2d3e;">
+       <h2 class="font-bold text-base sm:text-lg" style="color:#e4e4e7;"><i data-lucide="settings" style="width:18px;height:18px;display:inline;vertical-align:middle;color:#f59e0b;"></i> Pengaturan Soal</h2>
+       <div>
+        <label for="studentName" class="block text-xs sm:text-sm font-medium mb-1" style="color:#a1a1aa;">Nama Siswa</label> <input id="studentName" type="text" placeholder="Masukkan nama siswa" class="w-full rounded-lg px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm outline-none focus:ring-2" style="background:#0f1117; border:1px solid #2a2d3e; color:#e4e4e7; --tw-ring-color:#f59e0b;">
+       </div>
+       <div>
+        <label for="numQuestions" class="block text-xs sm:text-sm font-medium mb-1" style="color:#a1a1aa;">Jumlah Soal</label>
+        <div class="flex items-center gap-2 sm:gap-3">
+         <input id="numQuestions" type="number" min="1" max="100" value="20" class="w-20 sm:w-24 rounded-lg px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm text-center outline-none focus:ring-2 mono" style="background:#0f1117; border:1px solid #2a2d3e; color:#e4e4e7; --tw-ring-color:#f59e0b;"> <span class="text-xs sm:text-sm" style="color:#71717a;">soal (maks 100)</span>
+        </div>
+       </div>
+       <div>
+        <label class="block text-xs sm:text-sm font-medium mb-1" style="color:#a1a1aa;">Pilihan Jawaban</label>
+        <div class="flex gap-2">
+         <button onclick="setChoices('ABCD')" id="ch4" class="flex-1 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors" style="background:#f59e0b; color:#0f1117;">A B C D</button> <button onclick="setChoices('ABCDE')" id="ch5" class="flex-1 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors" style="background:#2a2d3e; color:#a1a1aa;">A B C D E</button>
+        </div>
+       </div>
+       <div class="flex flex-col sm:flex-row gap-2">
+        <button onclick="startAnswerKey()" class="flex-1 py-2 sm:py-3 rounded-xl font-bold text-xs sm:text-sm transition-all hover:opacity-90" style="background:#f59e0b; color:#0f1117;"> ✏️ Buat Kunci Baru </button> <button onclick="openLoadConfig()" class="flex-1 py-2 sm:py-3 rounded-xl font-bold text-xs sm:text-sm transition-all hover:opacity-90" style="background:#2a2d3e; color:#e4e4e7;"> 📂 Gunakan Kunci </button>
+       </div>
+      </div>
+     </div><!-- Step 2: Answer Key -->
+     <div id="step2" class="hidden fade-in space-y-4">
+      <div class="rounded-xl p-3 sm:p-4 md:p-5 space-y-4" style="background:#1a1d2e; border:1px solid #2a2d3e;">
+       <div class="flex items-center justify-between gap-2">
+        <h2 class="font-bold text-base sm:text-lg" style="color:#e4e4e7;">🔑 Kunci Jawaban</h2><button onclick="goStep(1)" class="text-xs px-2 sm:px-3 py-1 rounded-lg" style="background:#2a2d3e; color:#a1a1aa;">← Kembali</button>
+       </div>
+       <p class="text-xs" style="color:#71717a;">Klik huruf untuk setiap nomor soal</p>
+       <div id="answerKeyGrid" class="space-y-2"></div>
+       <div>
+        <label for="configName" class="block text-xs sm:text-sm font-medium mb-1" style="color:#a1a1aa;">Nama Konfigurasi (untuk disimpan)</label> <input id="configName" type="text" placeholder="Misal: Matematika Bab 5" class="w-full rounded-lg px-3 sm:px-4 py-2 text-xs sm:text-sm outline-none focus:ring-2" style="background:#0f1117; border:1px solid #2a2d3e; color:#e4e4e7; --tw-ring-color:#f59e0b;">
+       </div>
+       <div class="flex flex-col sm:flex-row gap-2">
+        <button onclick="startStudentAnswers()" id="btnToStudent" class="flex-1 py-2 sm:py-3 rounded-xl font-bold text-xs sm:text-sm transition-all hover:opacity-90" style="background:#f59e0b; color:#0f1117;"> Lanjut Tanpa Simpan → </button> <button onclick="saveAndContinue()" class="flex-1 py-2 sm:py-3 rounded-xl font-bold text-xs sm:text-sm transition-all hover:opacity-90" style="background:#22c55e; color:#fff;"> 💾 Simpan &amp; Lanjut </button>
+       </div>
+      </div>
+     </div><!-- Step 3: Student Answers -->
+     <div id="step3" class="hidden fade-in space-y-4">
+      <div class="rounded-xl p-3 sm:p-4 md:p-5 space-y-4" style="background:#1a1d2e; border:1px solid #2a2d3e;">
+       <div class="flex items-center justify-between gap-2">
+        <h2 class="font-bold text-base sm:text-lg" style="color:#e4e4e7;">📝 Jawaban Siswa</h2><button onclick="goStep(2)" class="text-xs px-2 sm:px-3 py-1 rounded-lg" style="background:#2a2d3e; color:#a1a1aa;">← Kembali</button>
+       </div>
+       <p id="studentLabel" class="text-xs sm:text-sm" style="color:#71717a;"></p>
+       <div id="configSelectorBox" class="hidden rounded-lg p-2 sm:p-3" style="background:#0f1117; border:1px solid #2a2d3e;">
+        <label class="block text-xs font-medium mb-2" style="color:#a1a1aa;">Gunakan Kunci Tersimpan</label> <select id="configSelector" onchange="loadSavedConfig()" class="w-full rounded-lg px-2 sm:px-3 py-2 text-xs sm:text-sm outline-none focus:ring-2" style="background:#1a1d2e; border:1px solid #2a2d3e; color:#e4e4e7; --tw-ring-color:#f59e0b;"> <option value="">-- Pilih Kunci Jawaban --</option> </select>
+       </div>
+       <div id="studentGrid" class="space-y-2"></div><button onclick="doCorrection()" id="btnCorrect" class="w-full py-2 sm:py-3 rounded-xl font-bold text-xs sm:text-sm transition-all hover:opacity-90" style="background:#22c55e; color:#fff;"> ✅ Koreksi Sekarang! </button>
+      </div>
+     </div><!-- Step 4: Result -->
+     <div id="step4" class="hidden fade-in space-y-4">
+      <div id="resultCard" class="result-card rounded-xl p-3 sm:p-4 md:p-5 space-y-5" style="background:#1a1d2e; border:1px solid #2a2d3e;">
+       <div class="text-center">
+        <h2 class="font-bold text-base sm:text-lg mb-1" style="color:#e4e4e7;">📊 Hasil Koreksi</h2>
+        <p id="resultName" class="text-xs sm:text-sm" style="color:#a1a1aa;"></p>
+       </div>
+       <div id="scoreCircle" class="score-circle mx-auto rounded-full flex items-center justify-center" style="background:conic-gradient(#f59e0b 0%, #2a2d3e 0%); position:relative;">
+        <div class="score-circle-inner rounded-full flex items-center justify-center" style="background:#1a1d2e;">
+         <span id="scoreText" class="score-text font-bold mono" style="color:#f59e0b;">0</span>
+        </div>
+       </div>
+       <div class="grid grid-cols-3 gap-2 sm:gap-3 text-center">
+        <div class="rounded-lg p-2 sm:p-3" style="background:#0f1117;">
+         <div class="text-xs" style="color:#71717a;">
+          Total
+         </div>
+         <div id="statTotal" class="mono font-bold text-sm sm:text-lg" style="color:#e4e4e7;">
+          0
+         </div>
+        </div>
+        <div class="rounded-lg p-2 sm:p-3" style="background:#0f1117;">
+         <div class="text-xs" style="color:#71717a;">
+          Benar
+         </div>
+         <div id="statCorrect" class="mono font-bold text-sm sm:text-lg" style="color:#22c55e;">
+          0
+         </div>
+        </div>
+        <div class="rounded-lg p-2 sm:p-3" style="background:#0f1117;">
+         <div class="text-xs" style="color:#71717a;">
+          Salah
+         </div>
+         <div id="statWrong" class="mono font-bold text-sm sm:text-lg" style="color:#ef4444;">
+          0
+         </div>
+        </div>
+       </div>
+       <div id="detailList" class="space-y-1 max-h-64 overflow-auto"></div>
+       <div class="flex flex-col sm:flex-row gap-2">
+        <button onclick="saveResult()" id="btnSave" class="flex-1 py-2 sm:py-3 rounded-xl font-bold text-xs sm:text-sm transition-all hover:opacity-90" style="background:#f59e0b; color:#0f1117;">💾 Simpan</button> <button onclick="resetAll()" class="flex-1 py-2 sm:py-3 rounded-xl font-bold text-xs sm:text-sm transition-all hover:opacity-90" style="background:#2a2d3e; color:#e4e4e7;">🔄 Koreksi Baru</button>
+       </div>
+      </div>
+     </div>
+    </div><!-- RIWAYAT TAB -->
+    <div id="panelRiwayat" class="hidden space-y-4">
+     <div id="historyEmpty" class="text-center py-12" style="color:#71717a;">
+      <p class="text-3xl sm:text-4xl mb-3">📋</p>
+      <p class="text-xs sm:text-sm">Belum ada riwayat koreksi</p>
+     </div>
+     <div id="historyList" class="space-y-3"></div>
+    </div>
+   </main>
+  </div>
+  <script>
+  // State
+  let choices = 'ABCD';
+  let answerKey = {};
+  let studentAnswers = {};
+  let numQ = 20;
+  let allRecords = [];
+  let currentRecordCount = 0;
+  let savedConfigs = [];
+  let currentConfigName = null;
+
+  const defaultConfig = {
+    app_title: 'Koreksi Lembar Jawaban',
+    subtitle_text: 'Masukkan kunci jawaban & jawaban siswa',
+    background_color: '#0f1117',
+    surface_color: '#1a1d2e',
+    text_color: '#e4e4e7',
+    primary_color: '#f59e0b',
+    secondary_color: '#2a2d3e',
+    font_family: 'DM Sans',
+    font_size: 16
+  };
+
+  // Element SDK
+  window.elementSdk.init({
+    defaultConfig,
+    onConfigChange: async (config) => {
+      const c = key => config[key] || defaultConfig[key];
+      document.getElementById('appTitle').textContent = c('app_title');
+      document.getElementById('appSubtitle').textContent = c('subtitle_text');
+      document.getElementById('app').style.background = c('background_color');
+      document.getElementById('appTitle').style.color = c('text_color');
+      const font = c('font_family');
+      document.body.style.fontFamily = `${font}, DM Sans, sans-serif`;
+      const base = c('font_size');
+      document.getElementById('appTitle').style.fontSize = `${base * 1.75}px`;
+      document.getElementById('appSubtitle').style.fontSize = `${base * 0.85}px`;
+    },
+    mapToCapabilities: (config) => ({
+      recolorables: [
+        { get: () => config.background_color || defaultConfig.background_color, set: v => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+        { get: () => config.surface_color || defaultConfig.surface_color, set: v => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); } },
+        { get: () => config.text_color || defaultConfig.text_color, set: v => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+        { get: () => config.primary_color || defaultConfig.primary_color, set: v => { config.primary_color = v; window.elementSdk.setConfig({ primary_color: v }); } },
+        { get: () => config.secondary_color || defaultConfig.secondary_color, set: v => { config.secondary_color = v; window.elementSdk.setConfig({ secondary_color: v }); } }
+      ],
+      borderables: [],
+      fontEditable: { get: () => config.font_family || defaultConfig.font_family, set: v => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); } },
+      fontSizeable: { get: () => config.font_size || defaultConfig.font_size, set: v => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); } }
+    }),
+    mapToEditPanelValues: (config) => new Map([
+      ['app_title', config.app_title || defaultConfig.app_title],
+      ['subtitle_text', config.subtitle_text || defaultConfig.subtitle_text]
+    ])
+  });
+
+  // Data SDK
+  const dataHandler = {
+    onDataChanged(data) {
+      allRecords = data;
+      currentRecordCount = data.length;
+      renderHistory();
+    }
+  };
+  (async () => { await window.dataSdk.init(dataHandler); })();
+
+  // Tab switching
+  function switchTab(tab) {
+    const isKoreksi = tab === 'koreksi';
+    document.getElementById('panelKoreksi').classList.toggle('hidden', !isKoreksi);
+    document.getElementById('panelRiwayat').classList.toggle('hidden', isKoreksi);
+    document.getElementById('tabKoreksi').style.background = isKoreksi ? '#2a2d3e' : 'transparent';
+    document.getElementById('tabKoreksi').style.color = isKoreksi ? '#e4e4e7' : '#71717a';
+    document.getElementById('tabRiwayat').style.background = !isKoreksi ? '#2a2d3e' : 'transparent';
+    document.getElementById('tabRiwayat').style.color = !isKoreksi ? '#e4e4e7' : '#71717a';
+  }
+
+  function setChoices(c) {
+    choices = c;
+    document.getElementById('ch4').style.background = c === 'ABCD' ? '#f59e0b' : '#2a2d3e';
+    document.getElementById('ch4').style.color = c === 'ABCD' ? '#0f1117' : '#a1a1aa';
+    document.getElementById('ch5').style.background = c === 'ABCDE' ? '#f59e0b' : '#2a2d3e';
+    document.getElementById('ch5').style.color = c === 'ABCDE' ? '#0f1117' : '#a1a1aa';
+  }
+
+  function goStep(n) {
+    [1,2,3,4].forEach(i => document.getElementById('step'+i).classList.add('hidden'));
+    document.getElementById('step'+n).classList.remove('hidden');
+  }
+
+  function buildGrid(containerId, store, prefix) {
+    const container = document.getElementById(containerId);
+    container.innerHTML = '';
+    for (let i = 1; i <= numQ; i++) {
+      const row = document.createElement('div');
+      row.className = 'answer-grid-row flex items-center';
+      const num = document.createElement('span');
+      num.className = 'q-number mono font-bold text-right';
+      num.style.color = '#71717a';
+      num.textContent = i + '.';
+      row.appendChild(num);
+      for (const ch of choices) {
+        const btn = document.createElement('button');
+        btn.className = 'answer-btn rounded-lg font-bold';
+        btn.style.background = '#2a2d3e';
+        btn.style.color = '#a1a1aa';
+        btn.style.cursor = 'pointer';
+        btn.type = 'button';
+        btn.textContent = ch;
+        btn.dataset.q = i;
+        btn.dataset.ch = ch;
+        btn.dataset.prefix = prefix;
+        btn.onclick = (e) => {
+          e.preventDefault();
+          selectAnswer(store, i, ch, containerId, prefix);
+        };
+        if (store[i] === ch) {
+          btn.style.background = '#f59e0b';
+          btn.style.color = '#0f1117';
+          btn.classList.add('selected');
+        }
+        row.appendChild(btn);
+      }
+      container.appendChild(row);
+    }
+  }
+
+  function selectAnswer(store, q, ch, containerId, prefix) {
+    store[q] = ch;
+    const container = document.getElementById(containerId);
+    const btns = container.querySelectorAll(`button[data-q="${q}"][data-prefix="${prefix}"]`);
+    btns.forEach(b => {
+      if (b.dataset.ch === ch) {
+        b.style.background = '#f59e0b';
+        b.style.color = '#0f1117';
+        b.classList.add('selected');
+      } else {
+        b.style.background = '#2a2d3e';
+        b.style.color = '#a1a1aa';
+        b.classList.remove('selected');
+      }
+    });
+  }
+
+  function startAnswerKey() {
+    numQ = Math.min(100, Math.max(1, parseInt(document.getElementById('numQuestions').value) || 20));
+    answerKey = {};
+    studentAnswers = {};
+    goStep(2);
+    buildGrid('answerKeyGrid', answerKey, 'key');
+    lucide.createIcons();
+  }
+
+  function startStudentAnswers() {
+    // Validate all answer keys filled
+    let missing = [];
+    for (let i = 1; i <= numQ; i++) { if (!answerKey[i]) missing.push(i); }
+    if (missing.length > 0) {
+      showToast(`Kunci jawaban belum lengkap! Nomor: ${missing.slice(0,5).join(', ')}${missing.length > 5 ? '...' : ''}`, 'error');
+      return;
+    }
+    goStep(3);
+    const name = document.getElementById('studentName').value.trim() || 'Siswa';
+    let labelText = `Siswa: ${name}`;
+    if (currentConfigName) {
+      labelText += ` • Config: ${currentConfigName} (${numQ} soal)`;
+    }
+    document.getElementById('studentLabel').textContent = labelText;
+    // Show config selector if there are saved configs
+    if (savedConfigs.length > 0) {
+      document.getElementById('configSelectorBox').classList.remove('hidden');
+      // Populate the selector with saved configs
+      const selector = document.getElementById('configSelector');
+      selector.innerHTML = '<option value="">-- Pilih Kunci Jawaban --</option>';
+      savedConfigs.forEach(cfg => {
+        const option = document.createElement('option');
+        option.value = cfg.name;
+        option.textContent = `${cfg.name} (${cfg.numQ} soal)`;
+        selector.appendChild(option);
+      });
+    }
+    // Only build grid if empty, don't overwrite existing answers
+    if (Object.keys(studentAnswers).length === 0) {
+      buildGrid('studentGrid', studentAnswers, 'stu');
+    } else {
+      // Just refresh visual state if studentAnswers already has data
+      buildGrid('studentGrid', studentAnswers, 'stu');
+    }
+  }
+
+  function doCorrection() {
+    let missing = [];
+    for (let i = 1; i <= numQ; i++) { if (!studentAnswers[i]) missing.push(i); }
+    if (missing.length > 0) {
+      showToast(`Jawaban siswa belum lengkap! Nomor: ${missing.slice(0,5).join(', ')}${missing.length > 5 ? '...' : ''}`, 'error');
+      return;
+    }
+    let correct = 0, wrong = 0;
+    const details = [];
+    for (let i = 1; i <= numQ; i++) {
+      const isCorrect = studentAnswers[i] === answerKey[i];
+      if (isCorrect) correct++; else wrong++;
+      details.push({ num: i, student: studentAnswers[i], key: answerKey[i], correct: isCorrect });
+    }
+    const score = Math.round((correct / numQ) * 100);
+    // Show result
+    goStep(4);
+    const name = document.getElementById('studentName').value.trim() || 'Siswa';
+    document.getElementById('resultName').textContent = name;
+    document.getElementById('scoreText').textContent = score;
+    document.getElementById('statTotal').textContent = numQ;
+    document.getElementById('statCorrect').textContent = correct;
+    document.getElementById('statWrong').textContent = wrong;
+    // Score circle
+    const pct = score;
+    document.getElementById('scoreCircle').style.background = `conic-gradient(#f59e0b ${pct * 3.6}deg, #2a2d3e ${pct * 3.6}deg)`;
+    // Detail list
+    const dl = document.getElementById('detailList');
+    dl.innerHTML = '';
+    details.forEach(d => {
+      const div = document.createElement('div');
+      div.className = 'flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-2 rounded-lg text-xs';
+      div.style.background = '#0f1117';
+      div.innerHTML = `<span class="mono font-bold w-6 sm:w-7" style="color:#71717a;">${d.num}.</span>
+        <span class="mono font-bold" style="color:${d.correct ? '#22c55e' : '#ef4444'};">${d.student}</span>
+        ${d.correct ? '<span style="color:#22c55e;">✓</span>' : `<span style="color:#ef4444;">✗</span><span class="mono text-xs" style="color:#71717a;">→ ${d.key}</span>`}`;
+      dl.appendChild(div);
+    });
+    // Store for saving
+    window._lastResult = { name, numQ, correct, wrong, score, details };
+  }
+
+  async function saveResult() {
+    if (!window._lastResult) return;
+    if (currentRecordCount >= 999) {
+      showToast('Batas penyimpanan tercapai (999). Hapus beberapa data dulu.', 'error');
+      return;
+    }
+    const r = window._lastResult;
+    const btn = document.getElementById('btnSave');
+    btn.textContent = '⏳ Menyimpan...';
+    btn.disabled = true;
+    const detailStr = r.details.map(d => `${d.num}:${d.student}:${d.key}:${d.correct ? '1' : '0'}`).join('|');
+    const result = await window.dataSdk.create({
+      student_name: r.name,
+      total_questions: r.numQ,
+      correct_count: r.correct,
+      wrong_count: r.wrong,
+      score: r.score,
+      answers_detail: detailStr,
+      created_at: new Date().toISOString()
+    });
+    btn.disabled = false;
+    if (result.isOk) {
+      btn.textContent = '✅ Tersimpan!';
+      showToast('Hasil berhasil disimpan!', 'success');
+      setTimeout(() => { btn.textContent = '💾 Simpan'; }, 2000);
+    } else {
+      btn.textContent = '💾 Simpan';
+      showToast('Gagal menyimpan. Coba lagi.', 'error');
+    }
+  }
+
+  function resetAll() {
+    answerKey = {};
+    studentAnswers = {};
+    document.getElementById('studentName').value = '';
+    document.getElementById('numQuestions').value = '20';
+    document.getElementById('configName').value = '';
+    numQ = 20;
+    choices = 'ABCD';
+    currentConfigName = null;
+    document.getElementById('ch4').style.background = '#f59e0b';
+    document.getElementById('ch4').style.color = '#0f1117';
+    document.getElementById('ch5').style.background = '#2a2d3e';
+    document.getElementById('ch5').style.color = '#a1a1aa';
+    goStep(1);
+  }
+
+  function loadSavedConfig() {
+    const selector = document.getElementById('configSelector');
+    const selectedName = selector.value;
+    if (!selectedName) return;
+    
+    const cfg = savedConfigs.find(c => c.name === selectedName);
+    if (!cfg) return;
+    
+    // Load the saved answerKey into the display
+    answerKey = JSON.parse(JSON.stringify(cfg.answerKey));
+    choices = cfg.choices;
+    numQ = cfg.numQ;
+    currentConfigName = selectedName;
+    
+    // Reset student answers and rebuild grid for new config
+    studentAnswers = {};
+    
+    // Rebuild the student grid with the loaded config
+    buildGrid('studentGrid', studentAnswers, 'stu');
+    
+    // Recreate icons untuk memastikan lucide icons render
+    lucide.createIcons();
+    
+    showToast(`Konfigurasi "${selectedName}" berhasil dimuat. Silakan pilih jawaban siswa.`, 'success');
+  }
+
+  function renderHistory() {
+    const empty = document.getElementById('historyEmpty');
+    const list = document.getElementById('historyList');
+    if (allRecords.length === 0) {
+      empty.classList.remove('hidden');
+      list.innerHTML = '';
+      return;
+    }
+    empty.classList.add('hidden');
+    const sorted = [...allRecords].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    // Efficient update
+    const existing = new Map([...list.children].map(el => [el.dataset.id, el]));
+    const fragment = document.createDocumentFragment();
+    sorted.forEach(rec => {
+      const id = rec.__backendId;
+      let el = existing.get(id);
+      if (el) {
+        existing.delete(id);
+      } else {
+        el = document.createElement('div');
+        el.dataset.id = id;
+        el.className = 'rounded-xl p-3 sm:p-4 fade-in';
+        el.style.cssText = 'background:#1a1d2e; border:1px solid #2a2d3e;';
+      }
+      const scoreColor = rec.score >= 80 ? '#22c55e' : rec.score >= 60 ? '#f59e0b' : '#ef4444';
+      const date = new Date(rec.created_at);
+      const dateStr = date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      el.innerHTML = `<div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+        <div class="w-full">
+          <div class="font-bold text-xs sm:text-sm" style="color:#e4e4e7;">${rec.student_name}</div>
+          <div class="text-xs mt-1" style="color:#71717a;">${dateStr} · ${rec.total_questions} soal</div>
+        </div>
+        <div class="text-right">
+          <div class="mono text-xl sm:text-2xl font-bold" style="color:${scoreColor};">${rec.score}</div>
+          <div class="text-xs" style="color:#71717a;">${rec.correct_count}✓ ${rec.wrong_count}✗</div>
+        </div>
+      </div>
+      <div class="mt-2 flex justify-end">
+        <button onclick="deleteRecord('${id}')" class="text-xs px-2 sm:px-3 py-1 rounded-lg transition-colors hover:opacity-80" style="background:#2a2d3e; color:#ef4444;">Hapus</button>
+      </div>`;
+      fragment.appendChild(el);
+    });
+    existing.forEach(el => el.remove());
+    list.innerHTML = '';
+    list.appendChild(fragment);
+  }
+
+  let pendingDelete = null;
+  async function deleteRecord(id) {
+    const rec = allRecords.find(r => r.__backendId === id);
+    if (!rec) return;
+    if (pendingDelete === id) {
+      // Confirmed
+      pendingDelete = null;
+      const btn = document.querySelector(`button[onclick="deleteRecord('${id}')"]`);
+      if (btn) { btn.textContent = '⏳...'; btn.disabled = true; }
+      const result = await window.dataSdk.delete(rec);
+      if (result.isOk) {
+        showToast('Data dihapus.', 'success');
+      } else {
+        showToast('Gagal menghapus.', 'error');
+      }
+    } else {
+      pendingDelete = id;
+      const btn = document.querySelector(`button[onclick="deleteRecord('${id}')"]`);
+      if (btn) { btn.textContent = 'Yakin hapus?'; btn.style.background = '#ef4444'; btn.style.color = '#fff'; }
+      setTimeout(() => {
+        if (pendingDelete === id) {
+          pendingDelete = null;
+          renderHistory();
+        }
+      }, 3000);
+    }
+  }
+
+  function showToast(msg, type) {
+    const t = document.getElementById('toast');
+    const bg = type === 'success' ? '#22c55e' : '#ef4444';
+    t.innerHTML = `<div class="toast-show px-5 py-3 rounded-xl text-sm font-semibold shadow-lg" style="background:${bg}; color:#fff;">${msg}</div>`;
+    t.classList.remove('hidden');
+    setTimeout(() => t.classList.add('hidden'), 3000);
+  }
+
+  // Config management functions
+  function saveAndContinue() {
+    const configName = document.getElementById('configName').value.trim();
+    if (!configName) {
+      showToast('Masukkan nama konfigurasi terlebih dahulu', 'error');
+      return;
+    }
+    // Check if name already exists
+    if (savedConfigs.some(c => c.name === configName)) {
+      showToast(`Konfigurasi "${configName}" sudah ada. Gunakan nama lain.`, 'error');
+      return;
+    }
+    // Save config
+    savedConfigs.push({
+      name: configName,
+      choices: choices,
+      numQ: numQ,
+      answerKey: JSON.parse(JSON.stringify(answerKey))
+    });
+    currentConfigName = configName;
+    showToast(`Konfigurasi "${configName}" berhasil disimpan!`, 'success');
+    document.getElementById('configName').value = '';
+    startStudentAnswers();
+  }
+
+  function openLoadConfig() {
+    if (savedConfigs.length === 0) {
+      showToast('Belum ada konfigurasi tersimpan. Buat yang baru terlebih dahulu.', 'error');
+      return;
+    }
+    
+    // Create modal overlay
+    const overlay = document.createElement('div');
+    overlay.className = 'fixed inset-0 z-50 flex items-center justify-center p-4';
+    overlay.style.background = 'rgba(0,0,0,0.7)';
+    
+    // Create modal container
+    const container = document.createElement('div');
+    container.className = 'rounded-xl p-6 w-full max-w-sm';
+    container.style.cssText = 'background:#1a1d2e; border:1px solid #2a2d3e;';
+    
+    // Create header
+    const header = document.createElement('h3');
+    header.className = 'font-bold text-lg mb-4';
+    header.style.color = '#e4e4e7';
+    header.textContent = '📂 Pilih Kunci Jawaban';
+    container.appendChild(header);
+    
+    // Create list container
+    const listContainer = document.createElement('div');
+    listContainer.className = 'space-y-2 max-h-64 overflow-auto mb-4';
+    
+    // Add config buttons
+    savedConfigs.forEach((cfg, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'w-full text-left px-4 py-2 rounded-lg transition-colors';
+      btn.style.cssText = 'background:#0f1117; border:1px solid #2a2d3e; color:#e4e4e7; cursor:pointer;';
+      
+      const nameDiv = document.createElement('div');
+      nameDiv.className = 'font-semibold text-sm';
+      nameDiv.style.color = '#e4e4e7';
+      nameDiv.textContent = cfg.name;
+      btn.appendChild(nameDiv);
+      
+      const detailDiv = document.createElement('div');
+      detailDiv.className = 'text-xs mt-1';
+      detailDiv.style.color = '#71717a';
+      detailDiv.textContent = `${cfg.numQ} soal • ${cfg.choices}`;
+      btn.appendChild(detailDiv);
+      
+      btn.onclick = () => {
+        selectConfigAndStart(idx);
+        overlay.remove();
+      };
+      
+      listContainer.appendChild(btn);
+    });
+    
+    container.appendChild(listContainer);
+    
+    // Create cancel button
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'w-full py-2 rounded-lg font-semibold text-sm';
+    cancelBtn.style.cssText = 'background:#2a2d3e; color:#e4e4e7; cursor:pointer;';
+    cancelBtn.textContent = 'Batal';
+    cancelBtn.onclick = () => overlay.remove();
+    container.appendChild(cancelBtn);
+    
+    overlay.appendChild(container);
+    document.body.appendChild(overlay);
+  }
+
+  function selectConfigAndStart(idx) {
+    const cfg = savedConfigs[idx];
+    choices = cfg.choices;
+    numQ = cfg.numQ;
+    answerKey = JSON.parse(JSON.stringify(cfg.answerKey));
+    currentConfigName = cfg.name;
+    document.getElementById('numQuestions').value = numQ;
+    document.getElementById('ch4').style.background = choices === 'ABCD' ? '#f59e0b' : '#2a2d3e';
+    document.getElementById('ch4').style.color = choices === 'ABCD' ? '#0f1117' : '#a1a1aa';
+    document.getElementById('ch5').style.background = choices === 'ABCDE' ? '#f59e0b' : '#2a2d3e';
+    document.getElementById('ch5').style.color = choices === 'ABCDE' ? '#0f1117' : '#a1a1aa';
+    // Go directly to step 3 (student answers)
+    goStep(3);
+    const name = document.getElementById('studentName').value.trim() || 'Siswa';
+    document.getElementById('studentLabel').textContent = `Siswa: ${name}`;
+    document.getElementById('configSelectorBox').classList.add('hidden');
+    studentAnswers = {};
+    buildGrid('studentGrid', studentAnswers, 'stu');
+    showToast(`Menggunakan konfigurasi "${cfg.name}"`, 'success');
+  }
+
+  // Init
+  lucide.createIcons();</script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9ea8c62ca621da92',t:'MTc3NTg5Nzc0NS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
